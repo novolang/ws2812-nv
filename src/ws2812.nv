@@ -1,0 +1,128 @@
+// ws2812: the WS2812 addressable RGB LED, and a chain of them on one
+// data line.
+//
+// The WS2812B data sheet (Worldsemi) gives the protocol.  Each LED takes
+// 24 bits, "G7 G6 ... G0 R7 ... R0 B7 ... B0", green first and the high
+// bit of each colour first ("Composition of 24bit data"), keeps the
+// first 24 bits it receives and passes every later bit on to the next
+// LED.  A bit is a high pulse then a low one, and the length of the high
+// pulse is the bit ("Data transfer time", each time ±150 ns):
+//
+//   0 code   T0H 0.4 us high, then T0L 0.85 us low
+//   1 code   T1H 0.8 us high, then T1L 0.45 us low
+//   reset    RES, low for above 50 us
+//
+// One bit is one item of the board's pulse channel (pulse_tx.nv): the
+// high pulse and the low pulse.  A frame is 24 items for each LED, in
+// the order the LEDs sit on the line, then one reset item, two low
+// pulses of 140 us.  The reset is 280 us rather than the data sheet's
+// 50 us: ESP-IDF's led_strip component holds the line low that long
+// "to accommodate WS2812B-V5", a later revision of the part that needs
+// it, and the earlier parts accept any reset above 50 us.
+//
+// The WS2812 has no register a controller can read and no identity to
+// report: the line runs one way.  What a bench can check is what went
+// down the line, read back by a receive channel wired to the same pin,
+// and the colour the LED shows.
+//
+// `Ws2812` holds the board's channel, the strip's length and the frame,
+// three bytes per LED in the order the part takes them.  A strip holds
+// at most `WS2812_MAX_LEDS` LEDs.
+
+use embedded_hal.{ BoardGpio }
+use dev_bus.{ DeviceWiring }
+use pulse_tx
+use pulse_tx.{ PulseTx, BoardPulse }
+use addressable_led.{ AddressableLed }
+
+// The longest strip a `Ws2812` holds, and its frame's bytes.
+let WS2812_MAX_LEDS = 16
+let FRAME_BYTES = 48
+
+// The data sheet's times, in nanoseconds.
+let T0H = 400
+let T0L = 850
+let T1H = 800
+let T1L = 450
+// Half of the 280 us reset: an item is two pulses.
+let RESET_HALF = 140000
+
+// The item of one bit: the 1 code for a bit that is set, the 0 code for
+// one that is clear.
+//
+// ```novo
+// let i = ws2812.ws2812_bit_item(1)
+// println("${pulse_tx.item_ns0(i)} ${pulse_tx.item_ns1(i)}")   // 800 450
+// ```
+pub fn ws2812_bit_item(bit: Int) -> Int
+    if bit != 0
+        return pulse_tx.pulse_item(1, T1H, 0, T1L)
+    pulse_tx.pulse_item(1, T0H, 0, T0L)
+
+// The reset item: the line low for 280 us, which latches the colours.
+pub fn ws2812_reset_item() -> Int
+    pulse_tx.pulse_item(0, RESET_HALF, 0, RESET_HALF)
+
+// The items a frame of `len` LEDs takes: 24 for each, and the reset.
+pub fn ws2812_items(len: Int) -> Int
+    24 * len + 1
+
+// Sends the first `len` LEDs of `frame`, three bytes each in the order
+// the part takes them, through `tx`: each byte's bits from the highest,
+// one item per bit, then the reset.  Answers false, and sends nothing,
+// when the channel cannot stage the frame or refuses an item.
+pub fn ws2812_send<T: PulseTx[e]>(tx: T, frame: Vec[u8; 48], len: Int) -> Bool [e]
+    let n = ws2812_items(len)
+    tx.pulse_init()
+    if n > tx.pulse_capacity()
+        return false
+    var k = 0
+    for i in 0..3 * len
+        let byte = frame[i] as Int
+        for b in 0..8
+            if not tx.pulse_put(k, ws2812_bit_item(int.shr_logical(byte, 7 - b) & 1))
+                return false
+            k = k + 1
+    if not tx.pulse_put(k, ws2812_reset_item())
+        return false
+    tx.pulse_send(n)
+
+// A strip of WS2812 LEDs on the board's pulse channel `tx`.
+pub @value
+struct Ws2812
+    tx: BoardPulse
+    len: Int
+    frame: Vec[u8; 48]
+
+impl Ws2812
+    // The strip of `len` LEDs on the channel `ch`, as a board's device
+    // table builds it, every LED black; nothing is sent.  A length below
+    // 0 is 0 and one above `WS2812_MAX_LEDS` is that many.  The strip
+    // uses no pin of `pins` and nothing of `w`: its one wire is the
+    // channel's pin, which the board's channel driver names.
+    fn attach(ch: BoardPulse, pins: BoardGpio, w: DeviceWiring, len: Int) -> Ws2812
+        let n = math.max(0, math.min(len, WS2812_MAX_LEDS))
+        var frame: Vec[u8; 48] = Vec.new()
+        for _ in 0..3 * n
+            let _r = frame.push(0 as u8)
+        Ws2812 { tx: ch, len: n, frame: frame }
+
+impl AddressableLed[hw] for Ws2812
+    fn len(self) -> Int [hw]
+        self.len
+
+    // Green, red, blue: the order the part takes them.
+    fn set(var self, i: Int, r: Int, g: Int, b: Int) -> Bool [hw]
+        if i < 0 or i >= self.len
+            return false
+        self.frame[3 * i] = (g & 255) as u8
+        self.frame[3 * i + 1] = (r & 255) as u8
+        self.frame[3 * i + 2] = (b & 255) as u8
+        true
+
+    fn clear(var self) [hw]
+        for k in 0..3 * self.len
+            self.frame[k] = 0 as u8
+
+    fn show(self) -> Bool [hw]
+        ws2812_send(self.tx, self.frame, self.len)

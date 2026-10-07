@@ -1,0 +1,29 @@
+// addressable_led: a chain of addressable LEDs on one data line, read
+// as a strip of pixels.
+//
+// An addressable LED holds a small controller beside its red, green and
+// blue dies.  The controller takes the colour meant for it from the
+// head of the data line, passes the rest on to the next LED, and shows
+// the colour once the line goes quiet.  A strip is therefore one value
+// in the program: its length, a colour per pixel, and one frame that
+// updates every pixel at once.
+//
+// `AddressableLed` is that value's trait.  `set` and `clear` change the
+// pixels the driver holds and send nothing; `show` sends the whole
+// frame, and the strip shows it when `show` returns.  The order in which
+// a part takes the three colours, green first on a WS2812, is the
+// driver's business: a program always writes red, green, blue.
+
+// A strip of addressable LEDs.
+//
+// `len` answers the pixels on the strip.  `set` gives pixel `i` the
+// colour `r`, `g`, `b`, each 0 to 255 (a larger value keeps its low
+// eight bits), and answers false for an `i` outside the strip.  `clear`
+// makes every pixel black.  `show` sends the frame and answers whether
+// the board's channel sent it.
+pub trait AddressableLed[e]
+    fn len(self) -> Int [e]
+    fn set(var self, i: Int, r: Int, g: Int, b: Int) -> Bool [e]
+    fn clear(var self) [e]
+    fn show(self) -> Bool [e]
+

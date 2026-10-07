@@ -1,0 +1,76 @@
+// pulse_tx: a pulse channel, a train of timed levels on one pin.
+//
+// A one-wire part such as a WS2812 reads its bits from the lengths of
+// the pulses on its data line, so its bus is a timer rather than a
+// shift register.  A board serves such a channel through `hal.pulse`,
+// which plays a list of items, each two pulses, out of the channel's own
+// memory at the channel's own clock.  This module is the driver's view
+// of that channel: an item's layout, the `PulseTx` trait the encoding is
+// written over, and `BoardPulse`, the board's channel behind the trait.
+//
+// An item is an Int holding two pulses, each a length in nanoseconds and
+// a level, 1 high and 0 low:
+//
+//   bits 0 to 29    the first pulse's length
+//   bit 30          the first pulse's level
+//   bits 32 to 61   the second pulse's length
+//   bit 62          the second pulse's level
+//
+// A length of 0 ends the train.  The board's driver rounds each length
+// to its clock's tick and refuses a pulse it cannot time.
+
+// The item of the two pulses `l0` for `ns0` nanoseconds, then `l1` for
+// `ns1`.  A length keeps its low 30 bits and a level its low bit.
+//
+// ```novo
+// let one = pulse_tx.pulse_item(1, 800, 0, 450)
+// println("${pulse_tx.item_ns0(one)} ${pulse_tx.item_level1(one)}")   // 800 0
+// ```
+pub fn pulse_item(l0: Int, ns0: Int, l1: Int, ns1: Int) -> Int
+    (ns0 & 0x3FFFFFFF) | int.shl(l0 & 1, 30) | int.shl(ns1 & 0x3FFFFFFF, 32) | int.shl(l1 & 1, 62)
+
+// The first pulse's length and level, and the second's, of an item.
+pub fn item_ns0(item: Int) -> Int
+    item & 0x3FFFFFFF
+
+pub fn item_level0(item: Int) -> Int
+    int.shr_logical(item, 30) & 1
+
+pub fn item_ns1(item: Int) -> Int
+    int.shr_logical(item, 32) & 0x3FFFFFFF
+
+pub fn item_level1(item: Int) -> Int
+    int.shr_logical(item, 62) & 1
+
+// A channel that plays items.
+//
+// `pulse_init` readies the channel, and a later call does nothing.
+// `pulse_capacity` answers the items the channel stages, 0 for a
+// channel the board does not have.  `pulse_put` stages item `i` and
+// answers false for an index past the capacity or a pulse the channel
+// cannot time.  `pulse_send` plays the first `n` staged items and
+// returns once the last pulse has gone out.
+pub trait PulseTx[e]
+    fn pulse_init(self) [e]
+    fn pulse_capacity(self) -> Int [e]
+    fn pulse_put(self, i: Int, item: Int) -> Bool [e]
+    fn pulse_send(self, n: Int) -> Bool [e]
+
+// The board's pulse channel `id`, the `pulseN` of its devices block,
+// reached through `hal.pulse`.
+pub @value
+struct BoardPulse
+    id: Int
+
+impl PulseTx[hw] for BoardPulse
+    fn pulse_init(self) [hw]
+        hal.pulse.init(self.id)
+
+    fn pulse_capacity(self) -> Int [hw]
+        hal.pulse.capacity(self.id)
+
+    fn pulse_put(self, i: Int, item: Int) -> Bool [hw]
+        hal.pulse.put(self.id, i, item)
+
+    fn pulse_send(self, n: Int) -> Bool [hw]
+        hal.pulse.send(self.id, n)

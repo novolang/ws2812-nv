@@ -1,0 +1,20 @@
+[package]
+name        = "ws2812-nv"
+version     = "0.1.0"
+description = "A driver for the WS2812 addressable RGB LED and a chain of them on one data line: each LED's colour as three bytes in green, red, blue order, sent as a train of timed pulses through a board's pulse channel (hal.pulse), with the AddressableLed trait a program reads a strip through."
+license     = "Apache-2.0"
+stability   = "experimental"
+category    = "embedded"
+layer       = "host"
+tags        = ["ws2812", "ws2812b", "neopixel", "led", "rgb", "rmt", "pulse"]
+repository  = "https://github.com/novolang/ws2812-nv"
+maintainers = ["novo-lang"]
+# The toolchain floor: the first release with hal.pulse and a pulse
+# channel in a board's devices block.
+novo        = ">= 0.19.3"
+
+[dependencies]
+# The board's GPIO handle, which a board's device table hands `attach`.
+embedded-hal-nv = "^0.2.1"
+# The wiring record a board's device table hands `attach`.
+devices-nv      = "^0.2.0"

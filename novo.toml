@@ -15,6 +15,6 @@ novo        = ">= 0.19.3"
 
 [dependencies]
 # The board's GPIO handle, which a board's device table hands `attach`.
-embedded-hal-nv = "^0.2.1"
+embedded-hal-nv = ">= 0.2.1, < 0.5.0"
 # The wiring record a board's device table hands `attach`.
-devices-nv      = "^0.2.0"
+devices-nv      = ">= 0.2.0, < 0.5.0"

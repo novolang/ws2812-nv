@@ -26,4 +26,3 @@ pub trait AddressableLed[e]
     fn set(var self, i: Int, r: Int, g: Int, b: Int) -> Bool [e]
     fn clear(var self) [e]
     fn show(self) -> Bool [e]
-

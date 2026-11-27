@@ -21,10 +21,10 @@ use ws2812.{ Ws2812 }
 // times it was readied, and the capacity it reports.  An item past
 // `refuse_at` is refused.
 var dbl_items: [Int] = []
-var dbl_sent = -1
-var dbl_inits = 0
-var dbl_cap = 512
-var dbl_refuse_at = 100000
+var dbl_sent         = -1
+var dbl_inits        = 0
+var dbl_cap          = 512
+var dbl_refuse_at    = 100000
 
 fn dbl_reset(cap: Int, refuse_at: Int) [mutate]
     dbl_items = []
@@ -56,8 +56,8 @@ impl PulseTx[mutate] for PulseDouble
         dbl_sent = n
         true
 
-let ZERO = pulse_tx.pulse_item(1, 400, 0, 850)
-let ONE = pulse_tx.pulse_item(1, 800, 0, 450)
+let ZERO  = pulse_tx.pulse_item(1, 400, 0, 850)
+let ONE   = pulse_tx.pulse_item(1, 800, 0, 450)
 let RESET = pulse_tx.pulse_item(0, 140000, 0, 140000)
 
 fn strip(len: Int) -> Ws2812
@@ -190,3 +190,14 @@ fn test_a_board_with_no_pulse_channel_sends_nothing() [io, hw, mutate]
     var s = strip(1)
     test.assert(s.set(0, 1, 2, 3))
     test.assert(not s.show())
+
+@test
+fn test_the_board_channel_answers_as_absent_hardware_on_the_host() [io, hw]
+    // Each call of the board's channel reaches `hal.pulse`, which answers
+    // as absent hardware on the host: no capacity, and no item or frame
+    // taken.  The ESP32-C6-DevKitC-1 package's suite measures the channel.
+    let ch = BoardPulse { id: 0 }
+    ch.pulse_init()
+    test.assert_eq(ch.pulse_capacity(), 0)
+    test.assert(not ch.pulse_put(0, pulse_tx.pulse_item(1, 400, 0, 850)))
+    test.assert(not ch.pulse_send(1))

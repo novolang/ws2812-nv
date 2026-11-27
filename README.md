@@ -5,48 +5,14 @@ Several of them chained on one data line form a strip of addressable
 LEDs, sold as NeoPixels among other names.  This package drives one or
 a chain of them from novo-lang, through a board's pulse channel.
 
-The package is in the novo-lang tree at `orbit/ws2812-nv/` and is not
-published.
-
-## What it is
-
-Each LED takes 24 bits from the head of its data line, keeps them, and
-passes every later bit on to the next LED.  The 24 bits are three
-colours of eight bits, green, then red, then blue, the high bit of each
-first.  When the line has stayed low for the reset time, every LED
-shows the colour it kept.  The WS2812B data sheet gives the order in
-its "Composition of 24bit data" table.
-
-A bit is a high pulse followed by a low pulse, 1.25 microseconds in
-all, and the length of the high pulse is the bit.  The data sheet's
-"Data transfer time" table gives each time to within 150 ns:
-
-| Code | High | Low |
-|---|---|---|
-| 0 | 0.4 us | 0.85 us |
-| 1 | 0.8 us | 0.45 us |
-| reset | | above 50 us |
-
-A pulse channel is a peripheral that plays such a train of timed
-levels on one pin out of its own memory, so the processor does not
-time each edge.  A board serves its channel through `hal.pulse`; on the
-ESP32-C6-DevKitC-1 it is the chip's RMT.  The driver turns each bit
-into one item of the channel, the high pulse and the low pulse, and
-ends a frame with one item of two low pulses.
-
-A strip is one value: its length, a colour per LED, and `show`, which
-sends every colour in one frame.  The `AddressableLed` trait is that
-value's interface, and `Ws2812` implements it.
-
 ## Install
 
 ```
 novo pkg add ws2812-nv
 ```
 
-A board names the strip in its `devices` block, the way
-`orbit/bsp/espressif/esp32c6/esp32-c6-devkitc-1/src/bsp.nv` names the
-board's one LED on GPIO8:
+A board names the strip in its `devices` block, the way the
+ESP32-C6-DevKitC-1's `src/bsp.nv` names the board's one LED on GPIO8:
 
 ```novo norun:fragment
     devices
@@ -77,6 +43,36 @@ fn main() [hw]
         let _d = led.show()
         hal.timer.delay_ms(1000)
 ```
+
+## What it is
+
+Each LED takes 24 bits from the head of its data line, keeps them, and
+passes every later bit on to the next LED.  The 24 bits are three
+colours of eight bits, green, then red, then blue, the high bit of each
+first.  When the line has stayed low for the reset time, every LED
+shows the colour it kept.  The WS2812B data sheet gives the order in
+its "Composition of 24bit data" table.
+
+A bit is a high pulse followed by a low pulse, 1.25 microseconds in
+all, and the length of the high pulse is the bit.  The data sheet's
+"Data transfer time" table gives each time to within 150 ns:
+
+| Code | High | Low |
+|---|---|---|
+| 0 | 0.4 us | 0.85 us |
+| 1 | 0.8 us | 0.45 us |
+| reset | | above 50 us |
+
+A pulse channel is a peripheral that plays such a train of timed
+levels on one pin out of its own memory, so the processor does not
+time each edge.  A board serves its channel through `hal.pulse`; on the
+ESP32-C6-DevKitC-1 it is the chip's RMT.  The driver turns each bit
+into one item of the channel, the high pulse and the low pulse, and
+ends a frame with one item of two low pulses.
+
+A strip is one value: its length, a colour per LED, and `show`, which
+sends every colour in one frame.  The `AddressableLed` trait is that
+value's interface, and `Ws2812` implements it.
 
 ## What the package contains
 

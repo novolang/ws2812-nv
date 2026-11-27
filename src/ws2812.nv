@@ -37,7 +37,7 @@ use addressable_led.{ AddressableLed }
 
 // The longest strip a `Ws2812` holds, and its frame's bytes.
 let WS2812_MAX_LEDS = 16
-let FRAME_BYTES = 48
+let FRAME_BYTES     = 48
 
 // The data sheet's times, in nanoseconds.
 let T0H = 400
